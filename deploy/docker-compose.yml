@@ -1,0 +1,9 @@
+services:
+  rail-schedule:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    environment:
+      RAIL_SCHEDULE_SERVER_ADDRESS: ":8216"
+    ports:
+      - "8216:8216"
