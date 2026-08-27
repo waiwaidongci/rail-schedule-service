@@ -1,0 +1,11 @@
+DROP TABLE IF EXISTS simulation_snapshots;
+DROP TABLE IF EXISTS simulation_conflicts;
+DROP TABLE IF EXISTS simulations;
+DROP TABLE IF EXISTS conflict_rules;
+DROP TABLE IF EXISTS resource_windows;
+DROP TABLE IF EXISTS time_segments;
+DROP TABLE IF EXISTS train_plans;
+DROP TABLE IF EXISTS timetable_versions;
+DROP TABLE IF EXISTS rail_sections;
+DROP TABLE IF EXISTS rail_stations;
+DROP TABLE IF EXISTS rail_lines;
