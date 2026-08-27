@@ -1,0 +1,12 @@
+server:
+  address: ":8216"
+  read_timeout: "5s"
+  write_timeout: "15s"
+  idle_timeout: "60s"
+  shutdown_timeout: "10s"
+  request_timeout: "10s"
+  max_body_bytes: "1048576"
+  rate_per_second: "100"
+worker:
+  queue_capacity: "200"
+  count: "2"
