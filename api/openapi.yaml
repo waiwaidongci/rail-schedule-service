@@ -1,0 +1,181 @@
+openapi: 3.0.3
+info:
+  title: Rail Schedule Conflict Service API
+  version: 1.0.0
+servers:
+  - url: http://localhost:8216
+paths:
+  /healthz:
+    get:
+      summary: Liveness probe
+      responses:
+        '200': {description: Alive}
+  /readyz:
+    get:
+      summary: Readiness probe
+      responses:
+        '200': {description: Ready}
+  /metrics:
+    get:
+      summary: Prometheus metrics
+      responses:
+        '200': {description: Metrics}
+  /api/v1/lines:
+    get:
+      summary: List lines
+      parameters:
+        - {in: query, name: offset, schema: {type: integer}}
+        - {in: query, name: limit, schema: {type: integer}}
+      responses:
+        '200': {description: Lines}
+    post:
+      summary: Create line
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/LineInput'}}}}
+      responses:
+        '201': {description: Created}
+  /api/v1/lines/{lineID}/stations:
+    parameters:
+      - {$ref: '#/components/parameters/LineID'}
+    get:
+      summary: List stations
+      responses: {'200': {description: Stations}}
+    post:
+      summary: Create station
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/StationInput'}}}}
+      responses: {'201': {description: Created}}
+  /api/v1/lines/{lineID}/sections:
+    parameters:
+      - {$ref: '#/components/parameters/LineID'}
+    get:
+      summary: List sections
+      responses: {'200': {description: Sections}}
+    post:
+      summary: Create section
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SectionInput'}}}}
+      responses: {'201': {description: Created}}
+  /api/v1/versions:
+    get:
+      summary: List timetable versions
+      responses: {'200': {description: Versions}}
+    post:
+      summary: Create draft version
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/VersionInput'}}}}
+      responses: {'201': {description: Created}}
+  /api/v1/versions/{versionID}/publish:
+    post:
+      summary: Freeze and publish version
+      parameters: [{$ref: '#/components/parameters/VersionID'}]
+      responses: {'200': {description: Published}, '409': {description: Invalid state}}
+  /api/v1/versions/{versionID}/plans:
+    parameters: [{$ref: '#/components/parameters/VersionID'}]
+    get:
+      summary: List train plans
+      responses: {'200': {description: Plans}}
+    post:
+      summary: Create train plan
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PlanInput'}}}}
+      responses: {'201': {description: Created}}
+  /api/v1/plans/{planID}/segments:
+    parameters:
+      - {in: path, name: planID, required: true, schema: {type: string}}
+    get:
+      summary: List time segments
+      responses: {'200': {description: Segments}}
+    post:
+      summary: Add section or station occupancy
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SegmentInput'}}}}
+      responses: {'201': {description: Created}, '409': {description: Version frozen or overlap}}
+  /api/v1/versions/{versionID}/windows:
+    parameters: [{$ref: '#/components/parameters/VersionID'}]
+    get:
+      summary: List resource windows
+      responses: {'200': {description: Windows}}
+    post:
+      summary: Create resource availability window
+      responses: {'201': {description: Created}}
+  /api/v1/versions/{versionID}/rules:
+    parameters: [{$ref: '#/components/parameters/VersionID'}]
+    get:
+      summary: List conflict rules
+      responses: {'200': {description: Rules}}
+    post:
+      summary: Create conflict rule
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RuleInput'}}}}
+      responses: {'201': {description: Created}}
+  /api/v1/simulations:
+    get:
+      summary: List simulations
+      responses: {'200': {description: Simulations}}
+    post:
+      summary: Submit asynchronous simulation
+      parameters:
+        - {in: header, name: Idempotency-Key, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SimulationInput'}}}}
+      responses: {'202': {description: Queued}, '200': {description: Duplicate submission}}
+  /api/v1/simulations/{simulationID}:
+    get:
+      summary: Get simulation status
+      parameters: [{$ref: '#/components/parameters/SimulationID'}]
+      responses: {'200': {description: Simulation}, '404': {description: Not found}}
+  /api/v1/simulations/{simulationID}/cancel:
+    post:
+      summary: Cancel queued or running simulation
+      parameters: [{$ref: '#/components/parameters/SimulationID'}]
+      responses: {'200': {description: Cancelled}, '409': {description: Invalid state}}
+  /api/v1/simulations/{simulationID}/retry:
+    post:
+      summary: Retry failed or cancelled simulation
+      parameters: [{$ref: '#/components/parameters/SimulationID'}]
+      responses: {'202': {description: Queued}, '409': {description: Invalid state}}
+  /api/v1/simulations/{simulationID}/conflicts:
+    get:
+      summary: List and filter detected conflicts
+      parameters:
+        - {$ref: '#/components/parameters/SimulationID'}
+        - {in: query, name: severity, schema: {type: string, enum: [critical, warning, info]}}
+        - {in: query, name: type, schema: {type: string}}
+        - {in: query, name: resource_id, schema: {type: string}}
+      responses: {'200': {description: Conflicts}}
+  /api/v1/simulations/{simulationID}/snapshots:
+    get:
+      summary: List immutable result snapshots
+      parameters: [{$ref: '#/components/parameters/SimulationID'}]
+      responses: {'200': {description: Snapshots}}
+components:
+  parameters:
+    LineID: {in: path, name: lineID, required: true, schema: {type: string}}
+    VersionID: {in: path, name: versionID, required: true, schema: {type: string}}
+    SimulationID: {in: path, name: simulationID, required: true, schema: {type: string}}
+  schemas:
+    LineInput:
+      type: object
+      required: [code, name]
+      properties: {code: {type: string}, name: {type: string}, description: {type: string}}
+    StationInput:
+      type: object
+      required: [code, name, platform_capacity]
+      properties: {code: {type: string}, name: {type: string}, kilometer: {type: number}, platform_capacity: {type: integer}}
+    SectionInput:
+      type: object
+      required: [code, name, from_station_id, to_station_id, direction, track_count, travel_time_seconds]
+      properties: {code: {type: string}, name: {type: string}, from_station_id: {type: string}, to_station_id: {type: string}, direction: {type: string}, track_count: {type: integer}, minimum_headway_seconds: {type: integer}, travel_time_seconds: {type: integer}}
+    VersionInput:
+      type: object
+      required: [name]
+      properties: {name: {type: string}, description: {type: string}}
+    PlanInput:
+      type: object
+      required: [train_number, name, direction]
+      properties: {train_number: {type: string}, name: {type: string}, direction: {type: string, enum: [up, down]}, priority: {type: integer}}
+    SegmentInput:
+      type: object
+      required: [sequence, kind, resource_id, arrival_at, departure_at]
+      properties: {sequence: {type: integer}, kind: {type: string, enum: [section, station]}, resource_id: {type: string}, direction: {type: string}, track: {type: integer}, platform: {type: integer}, arrival_at: {type: string, format: date-time}, departure_at: {type: string, format: date-time}}
+    RuleInput:
+      type: object
+      required: [name, type, severity]
+      properties: {name: {type: string}, type: {type: string, enum: [section_occupancy, headway, platform_capacity, direction, resource_window]}, severity: {type: string, enum: [critical, warning, info]}, enabled: {type: boolean}, threshold: {type: integer}, resource_filter: {type: array, items: {type: string}}}
+    SimulationInput:
+      type: object
+      required: [version_id, scope]
+      properties: {version_id: {type: string}, scope: {type: string, enum: [full, partial]}, resource_ids: {type: array, items: {type: string}}, max_attempts: {type: integer}, idempotency_key: {type: string}}
